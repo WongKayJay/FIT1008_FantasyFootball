@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from data_structures.hash_table_linear_probing import LinearProbeTable
 
+from datetime import date   # Import date from datetime library
 
 class HashyDateTable(LinearProbeTable[str]):
     """
@@ -34,7 +35,23 @@ class HashyDateTable(LinearProbeTable[str]):
         The function assumes the dates will always be valid i.e. the input will never be something like 66/14/2020.
         
         Complexity:
-        Best Case Complexity:
-        Worst Case Complexity:
+        Best Case Complexity: O(1)
+        Worst Case Complexity: O(1)
+
+        Justification:
+        Best and Worst Case Complexity is O(1) as the function only contains slicing and arithmetic operations. The function
+        also does not contain any loops, and the input is always assumed to be valid and 10 characters long.
         """
-        raise NotImplementedError
+        if key[2] == "/" or key[2] == "-":
+            DD = int(key[:2])
+            MM = int(key[3:5])
+            YYYY = int(key[6:])
+        else:
+            YYYY = int(key[:4])
+            MM = int(key[5:7])
+            DD = int(key[8:])
+
+        days_since_1970 = (date(YYYY, MM, DD) - date(1970, 1, 1)).days
+        hash_key = days_since_1970 % self.table_size
+
+        return hash_key

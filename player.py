@@ -1,6 +1,8 @@
 from __future__ import annotations
 from enums import PlayerPosition
 
+from lazy_double_table import LazyDoubleTable   # Import the LazyDoubleTable class from lazy_double_table.py
+
 # Do not change the import statement below
 # If you need more modules and classes from datetime, do not use
 # separate import statements. Use them from datetime like this:
@@ -20,10 +22,14 @@ class Player:
             age (int): The age of the player
 
         Complexity:
-            Best Case Complexity:
-            Worst Case Complexity:
+            Best Case Complexity: O(1)
+            Worst Case Complexity: O(1)
         """
-        raise NotImplementedError
+        self.name = name
+        self.birth_year = datetime.datetime.now().year - age
+        self.position = position
+        self.goals = 0
+        self.stats = LazyDoubleTable()
 
     def reset_stats(self) -> None:
         """
@@ -33,10 +39,15 @@ class Player:
         I.e. all stats that were previously set should still be available, with a value of 0.
 
         Complexity:
-            Best Case Complexity:
-            Worst Case Complexity:
+            Best Case Complexity: O(n) where n is the number of statistics in self.stats
+            Worst Case Complexity: O(n) where n is the number of statistics in self.stats
+
+        Justification:
+            Best and Worst Case Complexity is O(n) as the function iterates through all the statistics and resets them all to 0
         """
-        raise NotImplementedError
+        stat_keys = self.stats.keys()
+        for stat in stat_keys:
+            self.stats[stat] = 0
 
     def __setitem__(self, statistic: str, value: int) -> None:
         """
@@ -47,10 +58,15 @@ class Player:
             value (int): The value of the stat
 
         Complexity:
-            Best Case Complexity:
-            Worst Case Complexity:
+            Best Case Complexity: O(k) where k is the length of the key
+            Worst Case Complexity: O(n * k) where n is the size of the table and k is the length of the key
+
+        Justification:
+            Best Case Complexity is O(k) as we are using LazyDoubleHash as the datastructure for the attribute hence why the complexities
+            are the same. Basically this setitem is the same as LazyDoubleHash's. (Please refer to lazy_double_table for more info)
+            Worst Case Complexity is O(n * k) as we are still using LazyDoubleHash but this time, there is a rehash
         """
-        raise NotImplementedError
+        self.stats[statistic] = value
 
     def __getitem__(self, statistic: str) -> int:
         """
@@ -63,11 +79,16 @@ class Player:
             int: The value of the stat
 
         Complexity:
-            Best Case Complexity:
-            Worst Case Complexity:
-        """
-        raise NotImplementedError
+            Best Case Complexity: O(k) where k is the length of the key
+            Worst Case Complexity: O(k + n) where k is the length of the key and n is the size of the table
 
+        Justification:
+            Best Case Complexity is O(k) as this function is essentially hashy_probe's getitem
+            Worst Case Complexity is O(k + n) as the reasoning is still the same as above. (Please refer to the hashy probe in lazy_double_table for more info)
+            Reprobe has to have happened as well due to the lack of key found or cannot insert key.
+        """
+        return self.stats[statistic]
+            
     def get_age(self) -> int:
         """
         Get the age of the player
@@ -76,10 +97,11 @@ class Player:
             int: The age of the player
 
         Complexity:
-            Best Case Complexity:
-            Worst Case Complexity:
+            Best Case Complexity: O(1)
+            Worst Case Complexity: O(1)
         """
-        raise NotImplementedError
+        current_age = datetime.datetime.now().year - self.birth_year
+        return current_age
 
     def __str__(self) -> str:
         """

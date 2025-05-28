@@ -7,6 +7,8 @@ from game_simulator import GameSimulator, GameSimulationOutcome
 from dataclasses import dataclass
 from team import Team
 
+from data_structures import ArraySortedList # Imported ArraySortedList from data_structures
+from data_structures import LinkedList  # Imported LinkedList from data_structures
 
 @dataclass
 class Game:
@@ -44,23 +46,28 @@ class WeekOfGames:
         """
         self.games = games
         self.week: int = week
+        self.current_index = 0
 
     def __iter__(self):
         """
         Complexity:
-            Best Case Complexity:
-            Worst Case Complexity:
+            Best Case Complexity: O(1)
+            Worst Case Complexity: O(1)
         """
-        raise NotImplementedError
+        return self
 
     def __next__(self):
         """
         Complexity:
-            Best Case Complexity:
-            Worst Case Complexity:
+            Best Case Complexity: O(1)
+            Worst Case Complexity: O(1)
         """
-        raise NotImplementedError
-
+        if self.current_index >= len(self.games):
+            raise StopIteration
+        else:
+            game = self.games[self.current_index]
+            self.current_index += 1
+            return game
 
 class Season:
 
@@ -72,10 +79,25 @@ class Season:
             teams (ArrayR[Team]): The teams played in this season.
 
         Complexity:
-            Best Case Complexity:
-            Worst Case Complexity:
+            Best Case Complexity: O(n^2) where n is the number of teams in the season
+            Worst Case Complexity: O(n^2) where n is the number of teams in the season
+
+        Justification:
+            Best and Worst Case Complexity is O(n^2) as the schedule generation for all teams: their games for all weeks, dominate all other complexity
         """
-        raise NotImplementedError
+        self.teams = teams
+        self.leaderboard = ArraySortedList()
+        self.schedule = LinkedList()
+
+        for team in teams:
+            self.leaderboard.add(team)
+
+        the_schedule = self._generate_schedule()
+
+        for i in range(len(the_schedule)):
+            games_for_week = WeekOfGames(i + 1, the_schedule[i])
+            self.schedule.append(games_for_week)
+
 
     def _generate_schedule(self) -> ArrayList[ArrayList[Game]]:
         """
@@ -137,10 +159,77 @@ class Season:
             Assume GameSimulator.simulate() is O(1)
             Remember to define your variables in your complexity.
 
-            Best Case Complexity:
-            Worst Case Complexity:
+            Best Case Complexity: O((w * m) * (p + g + t log t))
+            Worst Case Complexity: O((w * m) * (n + p + (g * p) + t^2))
+
+            Where:
+            w = the number of weeks in the schedule
+            m = the number of games in a week
+            p = the number of players in the position-specific LinkedList
+            n = the number of positions in PlayerPosition
+            g = the number of goal scorers
+            e = number of players in home_players/away_players
+            t = t is the number of teams on the leaderboard
+
+        Justification:
+            Best Case Complexity is O((w * m) * (p + g + t log t)) when:
+            1. Loops through the number of weeks in the schedule, followed by the games in those weeks
+            2. Immediately finds the player from the first position-specific LinkedList, in the first index traversed
+            3. Immediately finds the scoring player for home_players or away_players after looping through all the scorers
+            4. Adds results but this is O(1) so this is easily dominated
+            5. Loops through the teams on the leaderboard to update and assign the teams back onto the leaderboard, updated team was added at the 'back'/front as
+            there was an __lt__ method to invert how the comparison and assignment works; so no resorting
+
+            Worst Case Complexity is O((w * m) * (n + p + (g * p) + t^2)) when:
+            1. Loops through the number of weeks in the schedule, followed by the games in those weeks
+            2. The function has to iterate for the length of self.players, find and insert all players from ALL position-specific LinkedLists from the ArrayR, 
+            into an ArrayList to be returned. This happens when no positions are specified so all players are returned.
+            3. Has to loop through the goal scorers and players in home_players/away_players, and gets the player at the last possible index/position
+            4. Adds results but this is O(1) so this is easily dominated
+            5. Loops through teh teams on the leaderboard to update and assign the teams back onto the leaderboard, updated team was added to the middle or 'front'/back as
+            there was an __lt__ method to invert how the comparison and assignment works; so it has to resort again.
         """
-        raise NotImplementedError
+
+        # Best and Worst Case Complexity: O(w * m) where w is the number of weeks in the schedule and m is the number of games in a week
+        for week in self.schedule:
+            for game in week:
+                result = GameSimulator.simulate(game.home_team, game.away_team) # O(1)
+
+                # Best Case Complexity: O(p) where p is the number of players in the position-specific LinkedList
+                # Worst Case Complexity: O(n + p) where n is the number of positions in PlayerPosition and p is the number of players in the position-specific LinkedList
+                home_players = game.home_team.get_players() 
+                away_players = game.away_team.get_players()
+
+                # Best Case Complexity: O(g) where g is the number of goal scorers
+                # Worst Case Complexity: O(g * p) where g is the number of goals and e is the number of players in home_players/away_players
+                for scorer in result.goal_scorers:
+                    for player in home_players:
+                        if player.name == scorer:
+                            player.goals += 1
+                            break
+                for scorer in result.goal_scorers:
+                    for player in away_players:
+                        if player.name == scorer:
+                            player.goals += 1
+                            break
+                
+                # Best and Worst Case Complexity: O(1)
+                if result.home_goals  > result.away_goals:
+                    game.home_team.add_result(TeamGameResult.WIN)
+                    game.away_team.add_result(TeamGameResult.LOSS)
+                elif result.home_goals < result.away_goals:
+                    game.home_team.add_result(TeamGameResult.LOSS)
+                    game.away_team.add_result(TeamGameResult.WIN)
+                else:
+                    game.home_team.add_result(TeamGameResult.DRAW)
+                    game.away_team.add_result(TeamGameResult.DRAW)
+                
+                # Best Case Complexity: O(t log t) where t is the number of teams on the leaderboard // Team is added at the back and does not require resorting
+                # Worst Case Complexity: O(t^2) where t is the number of teams on the leaderboard // Team is added at the beginning and requires sorting
+                new_sort = ArraySortedList()
+                for team in self.leaderboard:
+                    new_sort.add(team)
+                    self.leaderboard = new_sort
 
     def delay_week_of_games(self, orig_week: int, new_week: int | None = None) -> None:
         """
@@ -151,20 +240,34 @@ class Season:
             new_week (int or None): The new week to move the games to. If this is None, it moves the games to the end of the season.
 
         Complexity:
-            Best Case Complexity:
-            Worst Case Complexity:
+            Best Case Complexity: O(1)
+            Worst Case Complexity: O(n) where n is the number of weeks in the schedule
+
+        Justification:
+            Best Case Complexity is O(1) as the week is deleted from the end and inserted at the end again so no resorting happens
+            Worst Case Complexity is O(n) as the week is deleted from the start and reinserted at the end so there's a maximum number of resorting
         """
-        raise NotImplementedError
+        orig_index = orig_week - 1
+
+        delayed_game = self.schedule[orig_index]
+
+        if new_week is None:
+            self.schedule.delete_at_index(orig_index)
+            self.schedule.insert(len(self.schedule), delayed_game)
+        else:
+            new_index = new_week - 1
+            self.schedule.delete_at_index(orig_index)
+            self.schedule.insert(new_index, delayed_game)
 
     def __len__(self) -> int:
         """
         Returns the number of teams in the season.
 
         Complexity:
-            Best Case Complexity:
-            Worst Case Complexity:
+            Best Case Complexity: O(1)
+            Worst Case Complexity: O(1)
         """
-        raise NotImplementedError
+        return len(self.teams)
 
     def __str__(self) -> str:
         """
